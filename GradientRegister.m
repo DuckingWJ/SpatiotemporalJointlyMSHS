@@ -2,7 +2,7 @@ function [registeredFrames, transforms, validMasks] = GradientRegister(frames, t
 %% REGISTER_FRAMES_GRADIENT 使用一阶梯度法将多帧图像配准到目标图像
 % frames：cell 数组，每个元素为一幅与目标图像同尺寸的灰度矩阵。
 % targetImage：参考灰度图像。允许用 NaN 标记图像中的无效像元。
-% registeredFrames：与输入 cell 同尺寸的配准结果；越界位置为 NaN。
+% registeredFrames：与输入 cell 同尺寸的配准结果；越界位置为 0。
 % transforms：可选输出，每行是 [dx, dy, theta]，theta 单位为弧度。
 % validMasks：可选输出，与帧对应的 cell；true 表示插值结果有效。
 %
@@ -80,7 +80,9 @@ for frameIndex = 1:numel(frames)
     shiftedY = centeredY - parameters(2);
     sourceColumns = cosine * shiftedX + sine * shiftedY + centerColumn;
     sourceRows = -sine * shiftedX + cosine * shiftedY + centerRow;
-    registeredFrames{frameIndex} = interp2(frame, sourceColumns, sourceRows, 'linear', NaN);
-    validMasks{frameIndex} = isfinite(registeredFrames{frameIndex});
+    inBounds = sourceColumns >= 1 & sourceColumns <= width & ...
+        sourceRows >= 1 & sourceRows <= height;
+    registeredFrames{frameIndex} = interp2(frame, sourceColumns, sourceRows, 'linear', 0);
+    validMasks{frameIndex} = inBounds & isfinite(registeredFrames{frameIndex});
 end
 end

@@ -31,7 +31,8 @@ if ~isa(instrument, 'SHSInstrument') || ~isscalar(instrument)
     error('spectrum_to_detector_I:InvalidInstrument', ...
         'instrument 必须是标量 SHSInstrument 实例。');
 end
-%% 
+
+%%  
 I = zeros(1, instrument.width);
 for i = 1:numel(sigma)
     phase = 8 * pi * (sigma(i) - instrument.sigma_littrow) .* instrument.x * tand(instrument.theta_littrow);

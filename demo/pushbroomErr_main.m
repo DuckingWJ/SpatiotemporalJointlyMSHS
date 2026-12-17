@@ -1,6 +1,7 @@
-%% 推扫误差、梯度配准与光谱立方体演示
-% 默认使用小规模数据；可在运行前设置 demoFrameWidth、demoFrameHeight、
-% demoErrorAmplitude。后者为每轴随机平移的最大绝对值，默认 0.02 像素。
+%% 推扫误差，梯度配准复原光谱立方体
+% 
+% 单帧尺寸使用 SHSInstrument 的探测器尺寸；可在运行前设置
+% demoErrorMean 和 demoErrorStd，分别控制随机平移均值和标准差（单位：像素）。
 % 逐帧误差只包括亚像素平移，不是探测器散粒噪声或暗噪声。
 % 配准使用灰度场景帧；带载波帧用于提取干涉序列。
 % 误差和配准造成的越界采样填 0，并保留有效掩码记录信息丢失。
@@ -10,17 +11,14 @@ projectDir = fileparts(demoDir);
 dataDir = fullfile(projectDir, 'data');
 addpath(projectDir);
 instrument = SHSInstrument();
-if ~exist('demoFrameWidth', 'var') || isempty(demoFrameWidth)
-    demoFrameWidth = 64;
+if ~exist('demoErrorMean', 'var') || isempty(demoErrorMean)
+    demoErrorMean = 0.005;
 end
-if ~exist('demoFrameHeight', 'var') || isempty(demoFrameHeight)
-    demoFrameHeight = 128;
+if ~exist('demoErrorStd', 'var') || isempty(demoErrorStd)
+    demoErrorStd = 0.01;
 end
-if ~exist('demoErrorAmplitude', 'var') || isempty(demoErrorAmplitude)
-    demoErrorAmplitude = 0.02;
-end
-frameWidth = demoFrameWidth;
-frameHeight = demoFrameHeight;
+frameWidth = instrument.width;
+frameHeight = instrument.height;
 detectorWidth = frameWidth;
 detectorHeight = frameHeight;
 if ~isscalar(frameWidth) || ~isscalar(frameHeight) || ...
@@ -30,9 +28,11 @@ if ~isscalar(frameWidth) || ~isscalar(frameHeight) || ...
     error('demo_gradient_cube:InvalidSize', ...
         '帧宽须在 8 到探测器宽度之间，帧高至少为 8。');
 end
-if ~isscalar(demoErrorAmplitude) || ~isreal(demoErrorAmplitude) || ...
-        ~isfinite(demoErrorAmplitude) || demoErrorAmplitude < 0 || demoErrorAmplitude > 0.15
-    error('demo_gradient_cube:InvalidErrorAmplitude', '随机平移最大幅度须在 0 到 0.15 像素之间。');
+if ~isscalar(demoErrorMean) || ~isreal(demoErrorMean) || ~isfinite(demoErrorMean) || ...
+        ~isscalar(demoErrorStd) || ~isreal(demoErrorStd) || ...
+        ~isfinite(demoErrorStd) || demoErrorStd < 0 || demoErrorStd > 0.15
+    error('demo_gradient_cube:InvalidErrorDistribution', ...
+        '随机平移均值须为有限实数，标准差须在 0 到 0.15 像素之间。');
 end
 
 %% 加载场景和光谱
@@ -57,11 +57,8 @@ startColumn = coverageLeft + frameCount - 1;
 idealFrames = GeneratePushbroom(scene, [startRow, startColumn], ...
     [detectorHeight, detectorWidth]);
 
-%% 逐帧注入可复现的小幅随机平移
-randomState = rng;
-rng(2026);
-injectedErrors = 2 * demoErrorAmplitude * (rand(frameCount, 2) - 0.5);
-rng(randomState);
+%% 逐帧注入小均值高斯随机平移
+injectedErrors = demoErrorMean + demoErrorStd * randn(frameCount, 2);
 noisyFrames = cell(1, frameCount);
 modulatedFrames = cell(1, frameCount);
 frameMasks = cell(1, frameCount);
